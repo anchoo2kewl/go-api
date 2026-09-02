@@ -118,3 +118,26 @@ func TestNewDiscovery(t *testing.T) {
 		t.Error("the example does not show how to present the token")
 	}
 }
+
+func TestNewSpecAcceptsSwagger2(t *testing.T) {
+	// swaggo emits Swagger 2.0 and puts the version key last, after every
+	// definition. A head-only scan missed it, which rejected exactly the
+	// documents this needs to accept.
+	body := "info:\n  title: Generated\npaths: {}\n" +
+		strings.Repeat("definitions:\n  Thing:\n    type: object\n", 300) +
+		"swagger: \"2.0\"\n"
+
+	if len(body) <= 4096 {
+		t.Fatalf("fixture is only %d bytes; it must exceed the old scan window", len(body))
+	}
+	if _, err := NewSpec([]byte(body), SpecYAML); err != nil {
+		t.Errorf("a Swagger 2.0 document was rejected: %v", err)
+	}
+	if _, err := NewSpec([]byte(`{"swagger":"2.0","paths":{}}`), SpecJSON); err != nil {
+		t.Errorf("a Swagger 2.0 JSON document was rejected: %v", err)
+	}
+	// Still not an API description.
+	if _, err := NewSpec([]byte("name: something\n"), SpecYAML); err != ErrNotOpenAPI {
+		t.Errorf("non-spec YAML gave %v, want ErrNotOpenAPI", err)
+	}
+}

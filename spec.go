@@ -43,8 +43,9 @@ type Spec struct {
 // ErrEmptySpec is returned when a document has no content.
 var ErrEmptySpec = errors.New("api: the OpenAPI document is empty")
 
-// ErrNotOpenAPI is returned when a document has no openapi version field.
-var ErrNotOpenAPI = errors.New("api: the document has no 'openapi' version field")
+// ErrNotOpenAPI is returned when a document carries neither an OpenAPI nor a
+// Swagger version field, and so is not an API description at all.
+var ErrNotOpenAPI = errors.New("api: the document has no 'openapi' or 'swagger' version field")
 
 // NewSpec wraps an OpenAPI document.
 //
@@ -83,20 +84,23 @@ func MustSpec(body []byte, format SpecFormat) *Spec {
 	return spec
 }
 
-// looksLikeOpenAPI checks for the version field every OpenAPI 3 document has.
+// looksLikeOpenAPI checks for the version field an API description carries.
+//
+// Both spellings are accepted. OpenAPI 3 uses "openapi", Swagger 2.0 uses
+// "swagger", and a generator like swaggo still emits the latter — refusing it
+// would force a conversion that serves no one, when the document describes the
+// API perfectly well either way.
 func looksLikeOpenAPI(body []byte, format SpecFormat) bool {
-	// Only the head is examined: the field is required to be at the top level
-	// and appears early in any real document.
-	head := body
-	if len(head) > 4096 {
-		head = head[:4096]
-	}
-	text := string(head)
+	// The whole document is scanned rather than a prefix: swaggo puts the
+	// version key last, after every definition, so a head-only check misses it
+	// on exactly the documents this exists to accept.
+	text := string(body)
 	if format == SpecJSON {
-		return strings.Contains(text, `"openapi"`)
+		return strings.Contains(text, `"openapi"`) || strings.Contains(text, `"swagger"`)
 	}
 	for _, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "openapi:") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "openapi:") || strings.HasPrefix(trimmed, "swagger:") {
 			return true
 		}
 	}

@@ -136,9 +136,11 @@ document is public and tooling fetches it from other origins. It is
 unauthenticated by design: requiring a credential to discover how to present a
 credential is a loop.
 
-`NewSpec` refuses a document with no `openapi:` field, so an app that embeds
-the wrong file — or embeds nothing because a build tag excluded it — fails at
-startup instead of serving a confident 200 of garbage.
+`NewSpec` refuses a document carrying neither an `openapi:` nor a `swagger:`
+version field, so an app that embeds the wrong file — or embeds nothing because
+a build tag excluded it — fails at startup instead of serving a confident 200
+of garbage. Both spellings are accepted: OpenAPI 3 uses the first, and a
+generator like swaggo still emits the second.
 
 ## Package layout
 
